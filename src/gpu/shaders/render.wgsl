@@ -18,6 +18,8 @@ struct Overlay {
 @group(0) @binding(0) var world: texture_2d<f32>;
 @group(0) @binding(1) var<uniform> p: Params;
 @group(0) @binding(2) var<uniform> o: Overlay;
+// Per-tile age, 0 the instant a well is reseeded and 1 once it has settled.
+@group(0) @binding(3) var<storage, read> ages: array<f32>;
 
 struct VsOut {
   @builtin(position) pos: vec4f,
@@ -60,6 +62,14 @@ fn fs(in: VsOut) -> @location(0) vec4f {
 
   let v = textureLoad(world, clamped, 0).r;
   var col = ramp(v);
+
+  // Reseeding replaces a whole world in one frame. Without this the entire
+  // plate hard-cuts at every generation, which reads as a flash rather than
+  // as growth. Fading each well up from the empty colour turns the cut into
+  // something the eye can follow.
+  let tileIdx = (clamped.y / i32(p.tileSize)) * i32(p.cols) + (clamped.x / i32(p.tileSize));
+  let age = clamp(ages[tileIdx], 0.0, 1.0);
+  col = mix(ramp(0.0), col, smoothstep(0.0, 1.0, age));
 
   let ts = i32(p.tileSize);
   let local = clamped % ts;

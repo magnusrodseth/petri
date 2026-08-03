@@ -9,10 +9,17 @@
 
 const ESCAPE = "Escape";
 
-export function initExplainer(): () => void {
+export interface ExplainerHooks {
+  /** Called when the reader asks for a fresh plate from inside the panel. */
+  onReseed?: () => void;
+}
+
+export function initExplainer(hooks: ExplainerHooks = {}): () => void {
   const button = document.getElementById("btn-explain");
   const sheet = document.getElementById("explainer");
   const close = document.getElementById("explain-close");
+  const watch = document.getElementById("explain-watch");
+  const reseed = document.getElementById("explain-reseed");
   if (!button || !sheet || !close) return () => {};
 
   let lastFocus: HTMLElement | null = null;
@@ -48,14 +55,23 @@ export function initExplainer(): () => void {
     if (e.target === sheet) shut();
   };
 
+  const onReseed = () => {
+    hooks.onReseed?.();
+    shut();
+  };
+
   button.addEventListener("click", open);
   close.addEventListener("click", shut);
+  watch?.addEventListener("click", shut);
+  reseed?.addEventListener("click", onReseed);
   sheet.addEventListener("click", onBackdrop);
   document.addEventListener("keydown", onKey);
 
   return () => {
     button.removeEventListener("click", open);
     close.removeEventListener("click", shut);
+    watch?.removeEventListener("click", shut);
+    reseed?.removeEventListener("click", onReseed);
     sheet.removeEventListener("click", onBackdrop);
     document.removeEventListener("keydown", onKey);
   };

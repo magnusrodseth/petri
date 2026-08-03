@@ -27,6 +27,16 @@ const STEPS_PER_SAMPLE = 8;
 const SAMPLES_PER_GENERATION = 20;
 /** Generations of history the sparkline keeps. */
 const HISTORY = 96;
+/**
+ * Wells reseeded per frame, and how many frames a well takes to fade in.
+ *
+ * Replacing all sixty-four worlds in one frame reads as a flash across the
+ * whole plate, which is unpleasant to sit in front of. Spreading the work over
+ * frames turns the generation boundary into a ripple, and the fade turns each
+ * well's hard cut into something the eye can follow.
+ */
+const RESEED_PER_FRAME = 2;
+const FADE_FRAMES = 45;
 
 const $ = <T extends HTMLElement>(id: string): T =>
   document.getElementById(id) as T;
@@ -47,7 +57,6 @@ async function boot(): Promise<void> {
 
   buildGutters();
   initGlosses();
-  initExplainer();
 
   let petri: Petri;
   try {
@@ -68,8 +77,36 @@ async function boot(): Promise<void> {
   let gpuMs = 0;
   let inFlight = false;
 
+  /** Tiles waiting to be reseeded, drained a few per frame. */
+  let pending: { index: number; genome: Genome }[] = [];
+  const ages = new Float32Array(tileCount).fill(1);
+  petri.setAges(ages);
+
+  function drainReseeds(): void {
+    if (pending.length === 0) return;
+    for (const job of pending.splice(0, RESEED_PER_FRAME)) {
+      // Genome and state change together, so a well never runs a new rule on
+      // an old field.
+      petri.setGenomeAt(job.index, job.genome);
+      petri.reseedTiles([job.index], rnd);
+      ages[job.index] = 0;
+    }
+  }
+
+  function ageTiles(): void {
+    let changed = false;
+    for (let i = 0; i < ages.length; i++) {
+      if (ages[i]! < 1) {
+        ages[i] = Math.min(1, ages[i]! + 1 / FADE_FRAMES);
+        changed = true;
+      }
+    }
+    if (changed) petri.setAges(ages);
+  }
+
   petri.setOverlay(-1, true);
   wireControls(petri);
+  initExplainer({ onReseed: () => $("btn-reseed").click() });
 
   function evolve(raw: Float32Array): void {
     const evaluated: Candidate[] = [];
@@ -102,8 +139,17 @@ async function boot(): Promise<void> {
       mutationRate: state.mutationRate,
     });
 
-    petri.setGenomes(next.genomes);
-    petri.reseedTiles(next.reseeded, rnd);
+    // Queued rather than applied, so the plate ripples instead of flashing.
+    // Shuffled, because draining in index order sweeps a visible wipe left to
+    // right down the plate; scattered, it reads as wells turning over.
+    pending = next.reseeded.map((index) => ({
+      index,
+      genome: next.genomes[index]!,
+    }));
+    for (let i = pending.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [pending[i], pending[j]] = [pending[j]!, pending[i]!];
+    }
 
     state.generation++;
     const filled = coverage(archive);
@@ -147,6 +193,9 @@ async function boot(): Promise<void> {
         petri.render();
         return;
       }
+
+      drainReseeds();
+      ageTiles();
 
       const t0 = performance.now();
       petri.step(state.stepsPerFrame);
@@ -208,6 +257,9 @@ async function boot(): Promise<void> {
     $("btn-reseed").addEventListener("click", () => {
       p.reset(Math.floor(Math.random() * 0xffffff));
       archive.bins.fill(null);
+      pending = [];
+      ages.fill(0);
+      p.setAges(ages);
       state.generation = 0;
       state.steps = 0;
       elite = -1;
@@ -242,6 +294,12 @@ async function boot(): Promise<void> {
     },
     get genomes() {
       return petri.genomes;
+    },
+    get ages() {
+      return Array.from(ages);
+    },
+    get pending() {
+      return pending.length;
     },
     get coverage() {
       return coverage(archive);

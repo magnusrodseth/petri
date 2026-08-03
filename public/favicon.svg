@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!--
+    The Lenia kernel itself: a ring that peaks at half the radius with a
+    suppressed centre. It is the one shape the whole project is built on, and
+    a ring still reads at 16 pixels where a grid of cells turns to mush.
+  -->
+  <rect width="32" height="32" rx="7" fill="#0F1418"/>
+  <circle cx="16" cy="16" r="9.5" fill="none" stroke="#2FB489" stroke-width="4.5" opacity="0.55"/>
+  <circle cx="16" cy="16" r="9.5" fill="none" stroke="#F9EEA3" stroke-width="2"/>
+  <circle cx="16" cy="16" r="2.4" fill="#E8A33D"/>
+</svg>

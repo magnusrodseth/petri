@@ -44,6 +44,7 @@ export class Petri {
   private stagingBuffer: GPUBuffer;
   private lutBuffer: GPUBuffer;
   private normsBuffer: GPUBuffer;
+  private ageBuffer: GPUBuffer;
   private readbackBusy = false;
   private _genomes: Genome[] = [];
 
@@ -130,6 +131,13 @@ export class Petri {
     });
     device.queue.writeBuffer(this.normsBuffer, 0, norms);
 
+    // One float per tile driving the fade-in after a reseed.
+    this.ageBuffer = device.createBuffer({
+      size: Math.max(16, tileCount * 4),
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
+    device.queue.writeBuffer(this.ageBuffer, 0, new Float32Array(tileCount).fill(1));
+
     // Layouts are declared explicitly rather than inferred with 'auto'.
     // r32float is not filterable, so the sampled bindings must say
     // 'unfilterable-float'; inference guesses 'float' and validation then
@@ -199,6 +207,11 @@ export class Petri {
           visibility: GPUShaderStage.FRAGMENT,
           buffer: { type: "uniform" },
         },
+        {
+          binding: 3,
+          visibility: GPUShaderStage.FRAGMENT,
+          buffer: { type: "read-only-storage" },
+        },
       ],
     });
 
@@ -255,6 +268,7 @@ export class Petri {
           { binding: 0, resource: this.views[curr]! },
           { binding: 1, resource: { buffer: this.paramsBuffer } },
           { binding: 2, resource: { buffer: this.overlayBuffer } },
+          { binding: 3, resource: { buffer: this.ageBuffer } },
         ],
       });
 
@@ -346,6 +360,26 @@ export class Petri {
   setGenomes(genomes: readonly Genome[]): void {
     this._genomes = [...genomes];
     this.device.queue.writeBuffer(this.genomeBuffer, 0, packGenomes(genomes));
+  }
+
+  /** Upload per-tile fade values, 0 just reseeded through 1 fully settled. */
+  setAges(ages: Float32Array<ArrayBuffer>): void {
+    this.device.queue.writeBuffer(this.ageBuffer, 0, ages);
+  }
+
+  /**
+   * Write one tile's genome without touching the others.
+   *
+   * Reseeding is spread over several frames, and a tile must not start running
+   * its new rule until its own state has been replaced.
+   */
+  setGenomeAt(index: number, genome: Genome): void {
+    this._genomes[index] = genome;
+    this.device.queue.writeBuffer(
+      this.genomeBuffer,
+      index * 16,
+      new Float32Array([genome.mu, genome.sigma, genome.radius, genome.dt]),
+    );
   }
 
   setOverlay(elite: number, showGrid: boolean): void {
@@ -523,6 +557,7 @@ export class Petri {
   destroy(): void {
     for (const t of this.textures) t.destroy();
     this.lutBuffer.destroy();
+    this.ageBuffer.destroy();
     this.normsBuffer.destroy();
     this.genomeBuffer.destroy();
     this.paramsBuffer.destroy();

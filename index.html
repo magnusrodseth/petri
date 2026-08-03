@@ -4,336 +4,357 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>petri, continuous cellular automata under artificial selection</title>
-    <link rel="icon" href="data:," />
+    <meta
+      name="description"
+      content="Sixty-four Lenia universes bred on the GPU under artificial selection."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <div class="frame">
-      <header class="masthead">
-        <div class="wordmark">
-          <h1>petri</h1>
-          <p class="kicker">Continuous cellular automata under artificial selection</p>
-        </div>
-        <p class="lead">
-          Sixty-four little worlds run side by side. Each obeys
-          <span
-            class="gloss"
-            data-gloss="The rule every world here follows. Conway's Game of Life snaps each cell on or off. Lenia lets a cell be any shade in between, and that smoothness is what lets blobs hold together, wobble, and swim."
-            >Lenia</span
-          >, whose entire physics is four numbers, and each world holds its own
-          four. Every few hundred ticks the plate is marked, the dullest half
-          are wiped and replaced by slightly-mutated copies of the liveliest,
-          and it all starts again. Nothing you see here was designed. It was
-          bred.
-        </p>
-      </header>
+      <aside class="rail rail-left">
+        <header class="masthead">
+          <div class="wordmark">
+                    <h1>petri</h1>
+                    <p class="kicker">Continuous cellular automata under artificial selection</p>
+                  </div>
+          <p class="lead">
+                    Sixty-four little worlds run side by side. Each obeys
+                    <span
+                      class="gloss"
+                      data-gloss="The rule every world here follows. Conway's Game of Life snaps each cell on or off. Lenia lets a cell be any shade in between, and that smoothness is what lets blobs hold together, wobble, and swim."
+                      >Lenia</span
+                    >, whose entire physics is four numbers, and each world holds its own
+                    four. Every few hundred ticks the plate is marked, the dullest half
+                    are wiped and replaced by slightly-mutated copies of the liveliest,
+                    and it all starts again. Nothing you see here was designed. It was
+                    bred.
+                  </p>
+        </header>
+
+        <section>
+                  <h2>What you are breeding for</h2>
+                  <p class="note">
+                    These four weights are the experiment. They decide who lives, so
+                    changing one changes what the plate turns into. They also pull
+                    against each other on purpose.
+                  </p>
+
+                  <label class="ctrl">
+                    <span class="ctrl-head"
+                      ><span
+                        class="gloss"
+                        data-gloss="Rewards a world with a sensible amount of stuff in it. An empty world scores nothing, and so does one filled in solid."
+                        >not empty</span
+                      ><output id="w-mass">1.00</output></span
+                    >
+                    <input id="in-mass" type="range" min="0" max="3" step="0.05" value="1" />
+                    <small>alive, but not drowned</small>
+                  </label>
+
+                  <label class="ctrl">
+                    <span class="ctrl-head"
+                      ><span
+                        class="gloss"
+                        data-gloss="Rewards a world where things keep changing from one tick to the next. Turn only this one up and you breed television static, because nothing changes more than pure noise."
+                        >restless</span
+                      ><output id="w-activity">0.40</output></span
+                    >
+                    <input id="in-activity" type="range" min="0" max="3" step="0.05" value="0.4" />
+                    <small>keeps moving; alone it breeds static</small>
+                  </label>
+
+                  <label class="ctrl">
+                    <span class="ctrl-head"
+                      ><span
+                        class="gloss"
+                        data-gloss="Rewards a world made of real shapes rather than speckle, by checking whether neighbouring cells tend to agree. This is the weight that cancels out the television static."
+                        >shapely</span
+                      ><output id="w-structure">1.20</output></span
+                    >
+                    <input id="in-structure" type="range" min="0" max="3" step="0.05" value="1.2" />
+                    <small>holds a form; rules the static back out</small>
+                  </label>
+
+                  <label class="ctrl">
+                    <span class="ctrl-head"
+                      ><span
+                        class="gloss"
+                        data-gloss="Rewards a blob that actually travels across its world without dissolving on the way. Of the four, this is the one that can find a glider, a shape that swims in a straight line and keeps its form."
+                        >going somewhere</span
+                      ><output id="w-locomotion">1.50</output></span
+                    >
+                    <input id="in-locomotion" type="range" min="0" max="3" step="0.05" value="1.5" />
+                    <small>travels without falling apart</small>
+                  </label>
+                </section>
+
+        <section>
+                  <h2>How the breeding runs</h2>
+                  <label class="ctrl">
+                    <span class="ctrl-head"
+                      ><span
+                        class="gloss"
+                        data-gloss="How different a child's numbers are from its parent's. Low means cautious tweaks and slow, steady progress. High means wild guesses, which explores more but throws away good worlds."
+                        >mutation</span
+                      ><output id="w-mut">0.080</output></span
+                    >
+                    <input id="in-mut" type="range" min="0" max="0.3" step="0.005" value="0.08" />
+                    <small>how far children drift from a parent</small>
+                  </label>
+
+                  <label class="ctrl">
+                    <span class="ctrl-head"
+                      ><span
+                        class="gloss"
+                        data-gloss="How many ticks of the simulation to run for each frame drawn on screen. Higher means the plate evolves faster in real time, but the graphics card does more work per frame."
+                        >speed</span
+                      ><output id="w-speed">1</output></span
+                    >
+                    <input id="in-speed" type="range" min="1" max="6" step="1" value="1" />
+                    <small>ticks per frame; raise it if your GPU is bored</small>
+                  </label>
+                </section>
+      </aside>
 
       <main class="bench">
         <figure class="plate">
-          <div class="plate-grid">
-            <div class="gutter gutter-cols" id="gutter-cols" aria-hidden="true"></div>
-            <div class="gutter gutter-rows" id="gutter-rows" aria-hidden="true"></div>
-            <div class="dish">
-              <canvas id="world" width="512" height="512"></canvas>
-              <div id="error" class="error" hidden></div>
-            </div>
-          </div>
-          <figcaption>
-            <span class="fig">Fig. 1</span>
-            Sixty-four cultures, laid out like a lab tray: rows A to H, columns
-            1 to 8. Each is a 64 by 64 grid whose
-            <span
-              class="gloss"
-              data-gloss="The edges join up. Something that wanders off the right-hand side reappears on the left, and off the top reappears at the bottom, the way Pac-Man does. So a world has no walls and no corners."
-              >edges wrap around</span
-            >, and none of them can see their neighbours. Amber marks the
-            best-scoring well right now.
-          </figcaption>
-        </figure>
+                  <div class="plate-grid">
+                    <div class="gutter gutter-cols" id="gutter-cols" aria-hidden="true"></div>
+                    <div class="gutter gutter-rows" id="gutter-rows" aria-hidden="true"></div>
+                    <div class="dish">
+                      <canvas id="world" width="512" height="512"></canvas>
+                      <span class="tick-mark tl" aria-hidden="true"></span>
+                      <span class="tick-mark tr" aria-hidden="true"></span>
+                      <span class="tick-mark bl" aria-hidden="true"></span>
+                      <span class="tick-mark br" aria-hidden="true"></span>
+                      <div id="error" class="error" hidden></div>
+
+                      <button id="btn-explain" class="explain-cta" type="button"
+                              aria-expanded="false" aria-controls="explainer">
+                        what the hell am I watching?
+                      </button>
+                    </div>
+                  </div>
+                  <figcaption>
+                    <span class="fig">Fig. 1</span>
+                    Sixty-four cultures, laid out like a lab tray, rows A to H and
+                    columns 1 to 8. Each is a 64 by 64 grid whose
+                    <span
+                      class="gloss"
+                      data-gloss="The edges join up. Something that wanders off the right-hand side reappears on the left, and off the top reappears at the bottom, the way Pac-Man does. So a world has no walls and no corners."
+                      >edges wrap around</span
+                    >, and none of them can see their neighbours. Amber marks the
+                    best-scoring well right now.
+                  </figcaption>
+                </figure>
 
         <div class="ticker" role="status">
-          <span
-            ><i
-              class="gloss"
-              data-gloss="One round of the contest. Every well gets a score, the worst half are emptied out, and the survivors have mutated offspring that take their place."
-              >gen</i
-            ><b id="gen">0</b></span
-          >
-          <span
-            ><i
-              class="gloss"
-              data-gloss="One tick of the clock. Every cell in every world looks at its neighbours and decides whether to grow a little or fade a little."
-              >tick</i
-            ><b id="step">0</b></span
-          >
-          <span
-            ><i
-              class="gloss"
-              data-gloss="How many milliseconds the graphics card spends on one tick of all sixty-four worlds. Smaller is faster. If this climbs above about 16, drop the speed slider."
-              >ms/tick</i
-            ><b id="perf">--</b></span
-          >
-          <span
-            ><i
-              class="gloss"
-              data-gloss="How many of the sixty-four kinds of creature have been found so far. This is the real score. The plate is a collection, and a full collection beats one very good creature."
-              >niches</i
-            ><b id="niches">0/64</b></span
-          >
-          <div class="ticker-actions">
-            <button id="btn-pause" type="button">Pause</button>
-            <button id="btn-reseed" type="button">Start over</button>
-          </div>
-        </div>
-
-        <button id="btn-explain" class="explain-cta" type="button"
-                aria-expanded="false" aria-controls="explainer">
-          <span class="explain-cta-q">What the hell am I watching?</span>
-          <span class="explain-cta-a">Start here. It takes a minute.</span>
-        </button>
+                  <span
+                    ><i
+                      class="gloss"
+                      data-gloss="One round of the contest. Every well gets a score, the worst half are emptied out, and the survivors have mutated offspring that take their place."
+                      >gen</i
+                    ><b id="gen">0</b></span
+                  >
+                  <span
+                    ><i
+                      class="gloss"
+                      data-gloss="One tick of the clock. Every cell in every world looks at its neighbours and decides whether to grow a little or fade a little."
+                      >tick</i
+                    ><b id="step">0</b></span
+                  >
+                  <span
+                    ><i
+                      class="gloss"
+                      data-gloss="How many milliseconds the graphics card spends on one tick of all sixty-four worlds. Smaller is faster. If this climbs above about 16, drop the speed slider."
+                      >ms/tick</i
+                    ><b id="perf">--</b></span
+                  >
+                  <span
+                    ><i
+                      class="gloss"
+                      data-gloss="How many of the sixty-four kinds of creature have been found so far. This is the real score. The plate is a collection, and a full collection beats one very good creature."
+                      >niches</i
+                    ><b id="niches">0/64</b></span
+                  >
+                  <div class="ticker-actions">
+                    <button id="btn-pause" type="button">Pause</button>
+                    <button id="btn-reseed" type="button">Start over</button>
+                  </div>
+                </div>
       </main>
 
-      <aside class="panel">
+      <aside class="rail rail-right">
         <section class="fittest">
-          <h2
-            class="gloss"
-            data-gloss="The best world on the plate at this moment. Its row letter and column number light up amber in the margins so you can find it."
-          >
-            Best well
-          </h2>
-          <div class="well-readout">
-            <b id="elite-well">--</b>
-            <span id="elite-score">score --</span>
-          </div>
-          <canvas id="spark" class="spark" width="560" height="96"></canvas>
-          <p class="spark-note">Kinds found, generation by generation</p>
-        </section>
+                  <h2
+                    class="gloss"
+                    data-gloss="The best world on the plate at this moment. Its row letter and column number light up amber in the margins so you can find it."
+                  >
+                    Best well
+                  </h2>
+                  <div class="well-readout">
+                    <b id="elite-well">--</b>
+                    <span id="elite-score">score --</span>
+                  </div>
+                  <canvas id="spark" class="spark" width="560" height="96"></canvas>
+                  <p class="spark-note">Kinds found, generation by generation</p>
+                </section>
 
         <section>
-          <h2>Its rule</h2>
-          <dl class="genome" id="genome">
-            <div>
-              <dt
-                class="gloss"
-                data-gloss="How crowded a cell wants its neighbourhood to be. If there is less life around it than this, it fades. If there is about this much, it grows."
-              >
-                crowding
-              </dt>
-              <dd><span class="bar"><i></i></span><b>--</b></dd>
-            </div>
-            <div>
-              <dt
-                class="gloss"
-                data-gloss="How fussy the cell is about that crowding. A small number means it only grows when conditions are just right. A large number means almost anything will do, and the world tends to fill up."
-              >
-                fussiness
-              </dt>
-              <dd><span class="bar"><i></i></span><b>--</b></dd>
-            </div>
-            <div>
-              <dt
-                class="gloss"
-                data-gloss="How far a cell can see. Held the same for every world here, because changing it mostly just redraws the same creature at a different size rather than finding a new one."
-              >
-                reach
-              </dt>
-              <dd><span class="bar"><i></i></span><b>--</b></dd>
-            </div>
-            <div>
-              <dt
-                class="gloss"
-                data-gloss="How big a bite of time each tick takes. Held the same for every world here. Left free, breeding cheats by fiddling with this instead of finding better creatures, and the whole plate snaps to hard black and yellow."
-              >
-                time step
-              </dt>
-              <dd><span class="bar"><i></i></span><b>--</b></dd>
-            </div>
-          </dl>
-          <p class="note">
-            Four numbers, and everything on the plate follows from them. Only
-            the first two are bred. The other two are held fixed for every
-            world, because breeding them turns out to tune the simulation
-            rather than the creatures.
-          </p>
-        </section>
-
-        <section>
-          <h2>What you are breeding for</h2>
-          <p class="note">
-            These four weights are the experiment. They decide who lives, so
-            changing one changes what the plate turns into. They also pull
-            against each other on purpose.
-          </p>
-
-          <label class="ctrl">
-            <span class="ctrl-head"
-              ><span
-                class="gloss"
-                data-gloss="Rewards a world with a sensible amount of stuff in it. An empty world scores nothing, and so does one filled in solid."
-                >not empty</span
-              ><output id="w-mass">1.00</output></span
-            >
-            <input id="in-mass" type="range" min="0" max="3" step="0.05" value="1" />
-            <small>Alive, but not drowned.</small>
-          </label>
-
-          <label class="ctrl">
-            <span class="ctrl-head"
-              ><span
-                class="gloss"
-                data-gloss="Rewards a world where things keep changing from one tick to the next. Turn only this one up and you breed television static, because nothing changes more than pure noise."
-                >restless</span
-              ><output id="w-activity">0.40</output></span
-            >
-            <input id="in-activity" type="range" min="0" max="3" step="0.05" value="0.4" />
-            <small>Keeps moving. On its own this breeds static.</small>
-          </label>
-
-          <label class="ctrl">
-            <span class="ctrl-head"
-              ><span
-                class="gloss"
-                data-gloss="Rewards a world made of real shapes rather than speckle, by checking whether neighbouring cells tend to agree. This is the weight that cancels out the television static."
-                >shapely</span
-              ><output id="w-structure">1.20</output></span
-            >
-            <input id="in-structure" type="range" min="0" max="3" step="0.05" value="1.2" />
-            <small>Holds a form. This is what rules the static back out.</small>
-          </label>
-
-          <label class="ctrl">
-            <span class="ctrl-head"
-              ><span
-                class="gloss"
-                data-gloss="Rewards a blob that actually travels across its world without dissolving on the way. Of the four, this is the one that can find a glider, a shape that swims in a straight line and keeps its form."
-                >going somewhere</span
-              ><output id="w-locomotion">1.50</output></span
-            >
-            <input id="in-locomotion" type="range" min="0" max="3" step="0.05" value="1.5" />
-            <small>Moves without falling apart. The hardest thing to find.</small>
-          </label>
-        </section>
-
-        <section>
-          <h2>How the breeding runs</h2>
-          <label class="ctrl">
-            <span class="ctrl-head"
-              ><span
-                class="gloss"
-                data-gloss="How different a child's four numbers are from its parent's. Low means cautious tweaks and slow, steady progress. High means wild guesses, which explores more but throws away good worlds."
-                >mutation</span
-              ><output id="w-mut">0.080</output></span
-            >
-            <input id="in-mut" type="range" min="0" max="0.3" step="0.005" value="0.08" />
-            <small>How far children drift from their parent.</small>
-          </label>
-
-
-          <label class="ctrl">
-            <span class="ctrl-head"
-              ><span
-                class="gloss"
-                data-gloss="How many ticks of the simulation to run for each frame drawn on screen. Higher means the plate evolves faster in real time, but the graphics card does more work per frame."
-                >speed</span
-              ><output id="w-speed">1</output></span
-            >
-            <input id="in-speed" type="range" min="1" max="6" step="1" value="1" />
-            <small>Ticks per frame. Raise it if your GPU is bored.</small>
-          </label>
-        </section>
+                  <h2>Its rule</h2>
+                  <dl class="genome" id="genome">
+                    <div>
+                      <dt
+                        class="gloss"
+                        data-gloss="How crowded a cell wants its neighbourhood to be. If there is less life around it than this, it fades. If there is about this much, it grows."
+                      >
+                        crowding
+                      </dt>
+                      <dd><span class="bar"><i></i></span><b>--</b></dd>
+                    </div>
+                    <div>
+                      <dt
+                        class="gloss"
+                        data-gloss="How fussy the cell is about that crowding. A small number means it only grows when conditions are just right. A large number means almost anything will do, and the world tends to fill up."
+                      >
+                        fussiness
+                      </dt>
+                      <dd><span class="bar"><i></i></span><b>--</b></dd>
+                    </div>
+                    <div>
+                      <dt
+                        class="gloss"
+                        data-gloss="How far a cell can see. Held the same for every world here, because changing it mostly just redraws the same creature at a different size rather than finding a new one."
+                      >
+                        reach
+                      </dt>
+                      <dd><span class="bar"><i></i></span><b>--</b></dd>
+                    </div>
+                    <div>
+                      <dt
+                        class="gloss"
+                        data-gloss="How big a bite of time each tick takes. Held the same for every world here. Left free, breeding cheats by fiddling with this instead of finding better creatures, and the whole plate snaps to hard black and yellow."
+                      >
+                        time step
+                      </dt>
+                      <dd><span class="bar"><i></i></span><b>--</b></dd>
+                    </div>
+                  </dl>
+                  <p class="note">
+                    Four numbers, and everything on the plate follows from them. Only
+                    the first two are bred. The other two stay fixed for every world,
+                    because breeding them tunes the simulation rather than the
+                    creatures.
+                  </p>
+                </section>
 
         <footer class="colophon">
-          Lenia after Bert Chan, <cite>Lenia: Biology of Artificial Life</cite>,
-          2018. The kernel, growth mapping and parameter bounds follow the
-          paper. Runs on WebGPU.
-        </footer>
+                  Lenia after Bert Chan, <cite>Lenia: Biology of Artificial Life</cite>,
+                  2018. The kernel, growth mapping and parameter bounds follow the
+                  paper. Runs on WebGPU.
+                </footer>
       </aside>
     </div>
 
     <div id="explainer" class="explainer" role="dialog" aria-modal="true"
-         aria-labelledby="explain-title" hidden>
-      <article class="explain-sheet">
-        <button id="explain-close" class="explain-close" type="button"
-                aria-label="Close">Close</button>
+             aria-labelledby="explain-title" hidden>
+          <div class="explain-inner">
+            <header class="explain-head">
+              <h2 id="explain-title">What am I watching?</h2>
+              <button id="explain-close" class="explain-close" type="button">Close</button>
+            </header>
 
-        <h2 id="explain-title">What the hell am I watching?</h2>
-        <p class="explain-lead">
-          A computer looking for creatures it does not know how to describe,
-          by breeding them.
-        </p>
+            <div class="explain-grid">
+              <section>
+                <p class="eyebrow">The picture</p>
+                <h3>Sixty-four tiny worlds, side by side.</h3>
+                <p>
+                  Each square is one world, a grid 64 cells across. Every cell holds
+                  a single number for how much life is in it, running from nothing
+                  (black) up to full (bright yellow). The edges join up, so anything
+                  that leaves one side arrives back on the other.
+                </p>
+              </section>
 
-        <ol class="explain-steps">
-          <li>
-            <h3>Each square is a tiny world</h3>
-            <p>
-              Sixty-four of them, side by side. A world is a 64 by 64 grid, and
-              every square of that grid holds one number: how much life is
-              there, from nothing (black) to full (bright yellow). The edges
-              join up, so anything leaving one side comes back on the other.
-            </p>
-          </li>
-          <li>
-            <h3>Every world follows one very simple rule</h3>
-            <p>
-              Each cell looks at its neighbours and counts how much life is
-              nearby. If that amount is close to what the rule likes, the cell
-              grows a little. If not, it fades a little. That is the whole
-              rule. Run it sixty times a second and blobs, stripes and mazes
-              fall out of it on their own. Nobody draws them.
-            </p>
-          </li>
-          <li>
-            <h3>The rule has two dials</h3>
-            <p>
-              How much life a cell wants nearby, and how fussy it is about
-              that amount. Two numbers. Move them a hair and a world goes from
-              empty, to a maze, to spots, to a solid block. Almost every
-              setting is boring, and the interesting ones sit in a very thin
-              band you cannot calculate in advance.
-            </p>
-          </li>
-          <li>
-            <h3>So the computer breeds them instead of guessing</h3>
-            <p>
-              Every world gets a few hundred ticks to develop, then a score for
-              how well it did what you asked. The good ones have children with
-              slightly different dials. The children get their own worlds, and
-              it goes round again. This is evolution with you as the
-              environment.
-            </p>
-          </li>
-          <li>
-            <h3>You decide what counts as good</h3>
-            <p>
-              That is what the four sliders do. Ask only for movement and you
-              breed television static, which never stops changing. Ask only for
-              shape and you breed a frozen blob. The interesting creatures live
-              where those demands fight each other, which is why the sliders
-              are set against one another to begin with.
-            </p>
-          </li>
-          <li>
-            <h3>The plate is a collection, not a contest</h3>
-            <p>
-              A normal search keeps the single best and throws away the rest,
-              and within about ten rounds you have sixty-four copies of one
-              creature. This one sorts creatures into sixty-four kinds by how
-              they behave, and keeps the best of <em>each kind</em>. An odd,
-              mediocre creature survives because nothing else is like it. The
-              "niches" counter is how many kinds have been found so far, and
-              that number is the real score.
-            </p>
-          </li>
-        </ol>
+              <section>
+                <p class="eyebrow">The rule</p>
+                <h3>All of it comes from one line of arithmetic.</h3>
+                <p>
+                  A cell looks around and adds up how much life is near it. If that
+                  amount is close to what the rule likes, it grows a little.
+                  Otherwise it fades a little. That is the whole rule. Run it sixty
+                  times a second and blobs, stripes and mazes appear on their own.
+                  Nobody draws them.
+                </p>
+              </section>
 
-        <p class="explain-foot">
-          The rule is called Lenia, published by Bert Chan in 2018. It is a
-          continuous version of Conway's Game of Life: instead of cells being
-          alive or dead, they can be any shade in between, and that one change
-          is what lets things hold together and swim.
-        </p>
-      </article>
-    </div>
+              <section>
+                <p class="eyebrow">The dials</p>
+                <h3>Two numbers decide everything you see.</h3>
+                <p>
+                  How much life a cell wants nearby, and how fussy it is about that
+                  amount. Move either one a hair and a world goes from empty, to a
+                  maze, to spots, to a solid block. Almost every setting is boring,
+                  and the good ones sit in a thin band nobody can calculate in
+                  advance.
+                </p>
+              </section>
+
+              <section>
+                <p class="eyebrow">The search</p>
+                <h3>So it breeds them instead of guessing.</h3>
+                <p>
+                  Every world gets a few hundred ticks to develop, then a score for
+                  how well it did what you asked. The good ones have children with
+                  slightly different dials, the children get their own worlds, and
+                  round it goes. This is evolution with you as the environment.
+                </p>
+              </section>
+
+              <section>
+                <p class="eyebrow">Your part</p>
+                <h3>You decide what counts as good.</h3>
+                <p>
+                  That is what the four sliders do. Ask only for movement and you
+                  breed television static, which never stops changing. Ask only for
+                  shape and you breed a frozen blob. The interesting creatures live
+                  where those two demands fight, which is why the sliders start out
+                  set against each other.
+                </p>
+              </section>
+
+              <section>
+                <p class="eyebrow">The collection</p>
+                <h3>The plate is a museum, not a leaderboard.</h3>
+                <p>
+                  A normal search keeps the single best and bins the rest, and
+                  within about ten rounds you own sixty-four copies of one creature.
+                  This one files creatures into sixty-four kinds by how they behave
+                  and keeps the best of <em>each kind</em>, so an odd, mediocre
+                  creature survives because nothing else is like it. The niches
+                  counter is how many kinds exist so far, and that number is the
+                  real score.
+                </p>
+              </section>
+            </div>
+
+            <footer class="explain-foot">
+              <p>
+                The rule is Lenia, published by Bert Chan in 2018. It is a
+                continuous version of Conway's Game of Life. Instead of being alive
+                or dead, a cell holds any shade in between, and that one change is
+                what lets things hold together and swim.
+              </p>
+              <div class="explain-actions">
+                <button id="explain-reseed" type="button">Give me a new plate</button>
+                <button id="explain-watch" type="button">Let me watch</button>
+              </div>
+            </footer>
+          </div>
+        </div>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
