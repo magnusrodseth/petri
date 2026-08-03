@@ -1,0 +1,875 @@
+/*
+  petri, plate-reader aesthetic.
+
+  One rule governs the type: prose is serif, every number and control is
+  monospace. The page is a conversation between a paper and an instrument, and
+  there is no sans-serif anywhere to blur the line.
+
+  One rule governs colour: the chrome is monochrome ink, and amber is the only
+  accent. The sole saturated colour on the page comes out of the simulation
+  itself, so the life earns its own colour rather than borrowing it.
+*/
+
+:root {
+  --ink: #0f1418;
+  --ink-raised: #151b21;
+  --ink-sunken: #0a0e11;
+  --rule: #232c34;
+  --rule-soft: #1a2128;
+  --bone: #e4e7e4;
+  --bone-dim: #7c8a93;
+  --bone-faint: #4d5860;
+  --amber: #e8a33d;
+
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua",
+    Georgia, ui-serif, serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--bone);
+}
+
+body {
+  font-family: var(--serif);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- shell ---------- */
+
+.frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 372px;
+  grid-template-areas:
+    "masthead panel"
+    "bench    panel";
+  min-height: 100vh;
+  max-width: 1560px;
+  margin: 0 auto;
+}
+
+.masthead {
+  grid-area: masthead;
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.4fr);
+  gap: 40px;
+  align-items: end;
+  padding: 44px 48px 26px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.wordmark h1 {
+  font-size: 46px;
+  line-height: 0.95;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  margin: 0;
+  font-feature-settings: "liga" 1;
+}
+
+.kicker {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--bone-dim);
+  margin: 12px 0 0;
+  line-height: 1.5;
+  max-width: 30ch;
+}
+
+.lead {
+  margin: 0;
+  font-size: 16.5px;
+  line-height: 1.72;
+  color: #c3cac9;
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+
+.lead::first-line {
+  color: var(--bone);
+}
+
+/* ---------- the plate ---------- */
+
+.bench {
+  grid-area: bench;
+  padding: 34px 48px 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+
+.plate {
+  margin: 0;
+  min-width: 0;
+}
+
+/* Gutters carry the well coordinates, framing the dish like a real plate. */
+.plate-grid {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  grid-template-rows: 20px auto;
+  gap: 6px;
+  max-width: min(100%, 68vh);
+}
+
+.gutter {
+  display: grid;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: var(--bone-faint);
+}
+
+.gutter-cols {
+  grid-column: 2;
+  grid-row: 1;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: end;
+  justify-items: center;
+}
+
+.gutter-rows {
+  grid-column: 1;
+  grid-row: 2;
+  grid-auto-flow: row;
+  grid-auto-rows: 1fr;
+  align-items: center;
+  justify-items: end;
+}
+
+.gutter span {
+  transition: color 260ms ease;
+}
+
+.gutter span.lit {
+  color: var(--amber);
+}
+
+.dish {
+  grid-column: 2;
+  grid-row: 2;
+  position: relative;
+  background: var(--ink-sunken);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+canvas#world {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+}
+
+figcaption {
+  margin-top: 14px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--bone-dim);
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+
+.fig {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bone);
+  margin-right: 8px;
+}
+
+/*
+  The layout lives on :not([hidden]) deliberately. An author-level `display`
+  beats the UA stylesheet's `[hidden] { display: none }`, so writing
+  `display: grid` here unconditionally leaves this overlay permanently on top
+  of the canvas, painting it flat --ink-sunken and hiding a perfectly healthy
+  simulation underneath.
+*/
+.error {
+  position: absolute;
+  inset: 0;
+  gap: 10px;
+  padding: 40px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.7;
+  color: #e8b0a0;
+  background: var(--ink-sunken);
+  white-space: pre-wrap;
+}
+
+.error:not([hidden]) {
+  display: grid;
+  place-content: center;
+}
+
+/* ---------- ticker ---------- */
+
+.ticker {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule-soft);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  flex-wrap: wrap;
+}
+
+.ticker span {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.ticker i {
+  font-style: normal;
+  font-size: 9.5px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+}
+
+.ticker b {
+  font-weight: 400;
+  color: var(--bone);
+}
+
+.ticker-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+
+button {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--bone-dim);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  padding: 7px 13px;
+  cursor: pointer;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease;
+}
+
+button:hover {
+  color: var(--bone);
+  border-color: var(--bone-faint);
+}
+
+button:focus-visible {
+  outline: 1px solid var(--amber);
+  outline-offset: 2px;
+}
+
+/* ---------- panel ---------- */
+
+.panel {
+  grid-area: panel;
+  border-left: 1px solid var(--rule-soft);
+  background: var(--ink-raised);
+  padding: 44px 34px 40px;
+  overflow-y: auto;
+  max-height: 100vh;
+  position: sticky;
+  top: 0;
+}
+
+.panel section {
+  padding-bottom: 26px;
+  margin-bottom: 26px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.panel section:last-of-type {
+  border-bottom: none;
+}
+
+h2 {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 400;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+  margin: 0 0 16px;
+}
+
+.note {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--bone-dim);
+  margin: 14px 0 0;
+  text-wrap: pretty;
+}
+
+/* ---------- fittest ---------- */
+
+.well-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.well-readout b {
+  font-family: var(--mono);
+  font-size: 38px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: var(--amber);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.well-readout span {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--bone-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.spark {
+  display: block;
+  width: 100%;
+  height: 48px;
+  margin-top: 20px;
+}
+
+.spark-note {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+  margin: 8px 0 0;
+}
+
+/* ---------- genome ---------- */
+
+.genome {
+  margin: 0;
+  display: grid;
+  gap: 9px;
+}
+
+.genome > div {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.genome dt {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--bone-dim);
+}
+
+.genome dd {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 12px;
+}
+
+.bar {
+  display: block;
+  height: 2px;
+  background: var(--rule);
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--bone-dim);
+  transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.genome b {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+  text-align: right;
+  color: var(--bone);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- controls ---------- */
+
+.ctrl {
+  display: block;
+  margin-bottom: 20px;
+}
+
+.ctrl:last-child {
+  margin-bottom: 0;
+}
+
+.ctrl-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--bone);
+}
+
+.ctrl-head output {
+  color: var(--amber);
+  font-variant-numeric: tabular-nums;
+}
+
+.ctrl small {
+  display: block;
+  font-family: var(--serif);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--bone-faint);
+  margin-top: 7px;
+  text-wrap: pretty;
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 14px;
+  margin: 9px 0 0;
+  background: transparent;
+  cursor: ew-resize;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 1px;
+  background: var(--rule);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 1px;
+  background: var(--rule);
+}
+
+/* Square thumb: an instrument setting, not a toy. */
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 3px;
+  height: 13px;
+  margin-top: -6px;
+  background: var(--bone);
+  border: none;
+  border-radius: 0;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 3px;
+  height: 13px;
+  background: var(--bone);
+  border: none;
+  border-radius: 0;
+}
+
+input[type="range"]:hover::-webkit-slider-thumb {
+  background: var(--amber);
+}
+
+input[type="range"]:hover::-moz-range-thumb {
+  background: var(--amber);
+}
+
+input[type="range"]:focus-visible {
+  outline: 1px solid var(--amber);
+  outline-offset: 4px;
+}
+
+/* ---------- colophon ---------- */
+
+.colophon {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--bone-faint);
+  padding-top: 22px;
+  border-top: 1px solid var(--rule-soft);
+  text-wrap: pretty;
+}
+
+cite {
+  font-style: italic;
+}
+
+/* ---------- responsive ---------- */
+
+@media (max-width: 1180px) {
+  .frame {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "masthead"
+      "bench"
+      "panel";
+  }
+
+  .masthead {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    align-items: start;
+    padding: 34px 28px 24px;
+  }
+
+  .bench {
+    padding: 28px 28px 32px;
+  }
+
+  .plate-grid {
+    max-width: 100%;
+  }
+
+  .panel {
+    position: static;
+    max-height: none;
+    border-left: none;
+    border-top: 1px solid var(--rule-soft);
+    padding: 34px 28px 40px;
+  }
+}
+
+@media (max-width: 560px) {
+  .wordmark h1 {
+    font-size: 36px;
+  }
+  .ticker {
+    gap: 18px;
+  }
+  .ticker-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- glosses ---------- */
+
+/*
+  Explanations live in the margin, like footnotes in a paper, rather than
+  behind a help icon. The dotted rule under a term is the only invitation.
+*/
+.gloss {
+  border-bottom: 1px dotted var(--bone-faint);
+  cursor: help;
+  transition: border-color 160ms ease, color 160ms ease;
+}
+
+.gloss:hover,
+.gloss:focus-visible {
+  border-bottom-color: var(--amber);
+  color: var(--amber);
+  outline: none;
+}
+
+/* Headings and ticker labels are already dim; keep their own colour on hover. */
+h2.gloss:hover,
+h2.gloss:focus-visible,
+.ticker i.gloss:hover,
+.ticker i.gloss:focus-visible {
+  color: var(--amber);
+}
+
+.gloss-tip {
+  position: fixed;
+  z-index: 40;
+  max-width: 274px;
+  padding: 11px 13px;
+  background: #0b1015;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.55);
+  font-family: var(--serif);
+  font-size: 13px;
+  line-height: 1.55;
+  color: #cbd3d2;
+  text-transform: none;
+  letter-spacing: normal;
+  text-wrap: pretty;
+  pointer-events: none;
+
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 170ms ease, transform 170ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gloss-tip[data-placement="below"] {
+  transform: translateY(-4px);
+}
+
+.gloss-tip.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* A hairline of amber along the edge facing the term it explains. */
+.gloss-tip::after {
+  content: "";
+  position: absolute;
+  left: 13px;
+  right: 13px;
+  height: 1px;
+  background: var(--amber);
+  opacity: 0.75;
+}
+
+.gloss-tip[data-placement="above"]::after {
+  bottom: -1px;
+}
+
+.gloss-tip[data-placement="below"]::after {
+  top: -1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gloss-tip {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* ---------- the one loud thing on the page ---------- */
+
+/*
+  Everything else here is deliberately quiet, so this gets to be big. It is
+  the question every first-time viewer actually has, asked in their words.
+*/
+.explain-cta {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 20px 24px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: linear-gradient(180deg, #171d24 0%, #12171d 100%);
+  cursor: pointer;
+  text-transform: none;
+  letter-spacing: normal;
+  transition:
+    border-color 200ms ease,
+    background 200ms ease,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.explain-cta:hover {
+  border-color: var(--amber);
+  transform: translateY(-1px);
+}
+
+.explain-cta-q {
+  display: block;
+  font-family: var(--serif);
+  font-size: 24px;
+  line-height: 1.2;
+  color: var(--bone);
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.explain-cta:hover .explain-cta-q {
+  color: var(--amber);
+}
+
+.explain-cta-a {
+  display: block;
+  margin-top: 7px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+}
+
+/* ---------- explainer sheet ---------- */
+
+body.is-locked {
+  overflow: hidden;
+}
+
+.explainer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow-y: auto;
+  padding: 40px 24px 64px;
+  background: rgb(6 9 12 / 0.82);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+
+.explainer.is-open {
+  opacity: 1;
+}
+
+.explain-sheet {
+  position: relative;
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 52px 56px 48px;
+  background: var(--ink-raised);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  box-shadow: 0 40px 90px rgb(0 0 0 / 0.6);
+  transform: translateY(14px);
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.explainer.is-open .explain-sheet {
+  transform: translateY(0);
+}
+
+.explain-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+}
+
+#explain-title {
+  font-family: var(--serif);
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-transform: none;
+  color: var(--bone);
+  margin: 0;
+}
+
+.explain-lead {
+  margin: 14px 0 0;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--amber);
+  max-width: 46ch;
+  text-wrap: pretty;
+}
+
+/*
+  Numbered because this genuinely is a sequence: each step only makes sense
+  once the one before it has landed.
+*/
+.explain-steps {
+  list-style: none;
+  counter-reset: step;
+  margin: 38px 0 0;
+  padding: 0;
+}
+
+.explain-steps > li {
+  counter-increment: step;
+  position: relative;
+  padding: 0 0 26px 46px;
+  margin-bottom: 26px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.explain-steps > li:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.explain-steps > li::before {
+  content: counter(step, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 3px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--amber);
+}
+
+.explain-steps h3 {
+  margin: 0 0 8px;
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--bone);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.explain-steps p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.68;
+  color: #b3bcbb;
+  text-wrap: pretty;
+}
+
+.explain-foot {
+  margin: 34px 0 0;
+  padding-top: 22px;
+  border-top: 1px solid var(--rule-soft);
+  font-size: 13.5px;
+  line-height: 1.62;
+  color: var(--bone-dim);
+  text-wrap: pretty;
+}
+
+@media (max-width: 640px) {
+  .explain-sheet {
+    padding: 44px 24px 36px;
+  }
+  #explain-title {
+    font-size: 27px;
+  }
+  .explain-cta-q {
+    font-size: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .explainer,
+  .explain-sheet,
+  .explain-cta {
+    transition: none;
+  }
+  .explain-sheet {
+    transform: none;
+  }
+}
